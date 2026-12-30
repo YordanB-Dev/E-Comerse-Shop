@@ -1,29 +1,27 @@
-import type { Request, Response, NextFunction } from "express";
-import orderService from "../services/order.service.js";
-import asyncHandler from "../middleware/asyncHandler.js";
+import type { Request, Response } from "express";
+import asyncHandler from "../../asyncHandler.js";
+import { orderService } from "./orderService.js";
 
- 
 export const orderController = {
 
-    createOrder: asyncHandler(async(req: Request, res: Response) => {
-        const userId = (req as any).user.id;
-        const {items} = req.body;
-        const order = await orderService.createOrder({userId, items});
-        return res.status(201).json(order);
-    }),
+create: asyncHandler(async(req: Request, res: Response) => {
+    const data = req.body;
 
-    getOrdersByUser: asyncHandler(async(req: Request, res: Response) => {
-        const userId = (req as any).user.id;
-        const order = await orderService.getOrdersByUser(userId);
-        return res.status(201).json(order);
-    }),
+    const result = await orderService.createOrder(data);
 
-    getOrderById: asyncHandler(async(req: Request, res: Response) => {
-        const orderId = Number(req.params.id);
-        const userId = (req as any).user.id;
-        const order = await orderService.getOrderById(orderId, userId);
-        return res.status(201).json(order);
-    })
-};
+    return res.status(201).json(result);
+}),
 
-export default orderController;
+getByID: asyncHandler(async(req: Request, res: Response) => {
+    const id = Number(req.params.id);
+
+    const result = await orderService.getOrderById(id);
+
+    return res.status(200).json(result);
+}),
+
+getAll: asyncHandler(async(req: Request, res: Response) => {
+    const result = await orderService.getAllOrders();
+    return res.status(200).json(result);
+})
+}
