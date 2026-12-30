@@ -1,85 +1,73 @@
-import productRepository from "../repositories/product.repository.js";
-import { AppError } from "../middleware/types/AppError.js";
-import orderRepositoy from "../repositories/order.repository.js";
+import { orderRepository } from "./orderRepository.js";
+import { AppError } from "../../utils/AppError.js";
+import type { CreateOrderData } from "../orders/orderRepository.js";
 
+export const orderService = {
+    async createOrder(data: CreateOrderData) {
 
-interface CreateOrderInput {
-    userId: number;
-    items: {
-        productId: number;
-        quantity: number;
-    }[];
-}
-
-
-export const orderSerivce: any = {
-
-    async createOrder(input: CreateOrderInput) {
-        if (!input || input.items.length === 0 ) {
-            throw new AppError(`Order need to be at least 1 product`, 400);
+        if (!data.customer_name || data.customer_name.trim().length < 2) {
+            throw new AppError("Invalid custimer name", 400);
         }
 
-        const orderItems = [];
+        if (!data.customer_email || data.customer_email.trim().length === 0) {
+            throw new AppError("Invlaid customer email", 400);
+        }
 
-        for (const item of input.items) {
-            const productResult = await productRepository.findById(item.productId);
-            const product = await productResult?.rows?.[0];
+        const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
-            if (!product) {
-                throw new AppError(`Product with id ${product.id} not found`, 404);
+        if (!emailRegex.test(data.customer_email.trim())) {
+            throw new AppError("Invalid customer email", 400)
+        }
+
+        if (!data.shipping_address || data.shipping_address.trim().length === 0) {
+            throw new AppError("Invlaid shipping addresse", 400);
+        }
+
+        if (!Array.isArray(data.items) || data.items.length === 0) {
+            throw new AppError("Order must contain at least one product", 400);
+        }
+
+        const productIds = new Set<number>();
+
+        for (const item of data.items) {
+
+            if (!Number.isInteger(item.product_id) || item.product_id <= 0) {
+                throw new AppError("Invalid product ID", 400);
             }
 
-            if (product.stock.quantiy < item.quantity) {
-                throw new AppError(`Not enough amount for product ${product.name}`, 400);
+            if (!Number.isInteger(item.quantity) || item.quantity <= 0) {
+                throw new AppError("Invalid product quantity", 400);
             }
 
-            orderItems.push({
-                productId: item.productId,
-                quantity: item.quantity,
-                price: product.price
-            });
+            if (productIds.has(item.product_id)) {
+                throw new AppError("Duplicate products are not allowed", 400);
+            }
 
-            const order = await orderRepositoy.create ({
-                userId: input.userId,
-                items: orderItems
-            });
+            productIds.add(item.product_id);
+        }
 
-            return order;
-        };
+        return await orderRepository.createOrder(data);
     },
 
-    async getOrdersByUser(userId: number) {
-        const order = await orderRepositoy.findUserById(userId);
+    async getOrderById(id: number) {
+
+        if (!Number.isInteger(id) || id <= 0) {
+            throw new AppError("Invalid order ID", 400);
+        }
+
+       const order = await orderRepository.getOrderById(id);
+
+        if (!order) {
+            throw new AppError("Invalid order", 404);
+        }
+
         return order;
     },
 
-    async getOrderById(orderId: number) {
-        const order = await orderRepositoy.findById(orderId);
-        if (!order) {
-            throw new AppError(`Order not found`, 404);
-        }
-
-        const items = await orderRepositoy.findItemByOrderId(orderId);
-
-        return {
-            order,
-            items
-        };
-    },
-
-    async updateStatus(orderId: number, status: `pending` | `paid` | `cancelled`) {
-        const order = await orderRepositoy.updateStatus(orderId, status);
-
-        if (!order) {
-            throw new AppError(`Order not found`, 404);
-        }
-
-        if (order.status === `paid`) {
-            throw new AppError(`You cant change paid order`, 400);
-        }
-
-        return order;
+    async getAllOrders() {
+        const result = await orderRepository.getAllOrders();
+        return result;
     }
 };
 
-export default orderSerivce;
+export default orderService;
